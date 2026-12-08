@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"log"
 	"net"
 	"os"
@@ -93,8 +94,13 @@ func main() {
 			select {
 			case <-ctx.Done():
 				return
-			case <-time.After(10 * time.Second):
-				log.Printf("帧 %d  客户端 %d", atomic.LoadInt64(&frames), h.count())
+			case <-time.After(30 * time.Second):
+				inc, ap, paci := fuStats()
+				msg := fmt.Sprintf("帧 %d  客户端 %d", atomic.LoadInt64(&frames), h.count())
+				if inc+ap+paci > 0 {
+					msg += fmt.Sprintf("  FU丢弃 %d(Aggregation %d, PACI %d)", inc, ap, paci)
+				}
+				log.Print(msg)
 			}
 		}
 	}()

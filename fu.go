@@ -12,7 +12,6 @@ package main
 // 所以 FU 判断条件是 payload[0]==0x62。
 
 import (
-	"log"
 	"sync"
 )
 
@@ -52,15 +51,9 @@ func (f *fuAssembler) feed(rtp []byte, ts uint64) [][]byte {
 	switch nalType {
 	case 48:
 		f.droppedAP++
-		if f.droppedAP == 1 {
-			log.Printf("丢弃 AP 聚合包（暂不支持），后续同类不再打印")
-		}
 		return nil
 	case 50:
 		f.droppedPACI++
-		if f.droppedPACI == 1 {
-			log.Printf("丢弃 PACI 包（暂不支持），后续同类不再打印")
-		}
 		return nil
 	}
 
@@ -81,9 +74,6 @@ func (f *fuAssembler) feed(rtp []byte, ts uint64) [][]byte {
 	// 新帧开始但上一帧没收完：说明中间丢片了，整个 NAL 作废
 	if start && f.busy {
 		f.droppedIncomplete++
-		if f.droppedIncomplete == 1 {
-			log.Printf("FU 分片不完整，丢弃当前 NAL（后续同类不再打印）")
-		}
 		f.buf = nil
 		f.busy = false
 	}
@@ -117,4 +107,11 @@ func (f *fuAssembler) feed(rtp []byte, ts uint64) [][]byte {
 		return nil
 	}
 	return nil
+}
+
+// fuStats 返回累计的丢弃计数，供定期打印。
+func fuStats() (incomplete, ap, paci int) {
+	fa.mu.Lock()
+	defer fa.mu.Unlock()
+	return fa.droppedIncomplete, fa.droppedAP, fa.droppedPACI
 }
