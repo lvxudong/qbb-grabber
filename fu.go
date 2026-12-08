@@ -42,6 +42,12 @@ func (f *fuAssembler) feed(rtp []byte, ts uint64) [][]byte {
 
 	nalType := (rtp[0] >> 1) & 0x3F
 
+	// SEI(39) 和 AUD(35) 解码器不需要，留在码流里会让部分解码器
+	// 报 "PPS id out of range"。
+	if nalType == 39 || nalType == 35 {
+		return nil
+	}
+
 	// 非 FU 的载荷：AP(48) 和 PACI(50) 解码器不认识，直接丢弃并记录
 	switch nalType {
 	case 48:

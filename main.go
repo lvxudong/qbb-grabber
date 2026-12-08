@@ -27,6 +27,7 @@ func main() {
 	port := flag.Int("port", 5080, "TCP 端口")
 	outFile := flag.String("out", "", "同时写文件")
 	clarity := flag.Uint("clarity", 8, "清晰度 2=720p 4=1080p 8=3840x2160")
+	distinctIV := flag.Bool("distinct-candidate-iv", false, "candidate 帧使用独立 GCM IV（需实测设备是否接受）")
 	flag.Parse()
 
 	// 凭据也支持环境变量，避免出现在 ps 输出和 shell 历史里
@@ -98,7 +99,7 @@ func main() {
 		}
 	}()
 
-	runLoop(ctx, *ip, *mac, *devID, *localKey, *password, *uid, uint32(*clarity), h, f, &frames)
+	runLoop(ctx, *ip, *mac, *devID, *localKey, *password, *uid, uint32(*clarity), *distinctIV, h, f, &frames)
 }
 
 // runLoop 负责重连。
@@ -106,7 +107,7 @@ func main() {
 // lan.Client 的 Start 是一次性的：Start 失败会内部 Close，同一个实例再 Start
 // 只会返回 net.ErrClosed。所以每轮重试必须新建 Client。
 func runLoop(ctx context.Context, ip, mac, devID, localKey, password, uid string, clarity uint32,
-	h *hub, f *os.File, frames *int64) {
+	distinctIV bool, h *hub, f *os.File, frames *int64) {
 
 	backoff := 5 * time.Second
 	for attempt := 1; ; attempt++ {
@@ -136,12 +137,13 @@ func runLoop(ctx context.Context, ip, mac, devID, localKey, password, uid string
 		var once sync.Once
 
 		cli := lan.NewClient(lan.ClientConfig{
-			DeviceID: devID,
-			LocalKey: localKey,
-			Password: password,
-			UID:      uid,
-			IP:       target,
-			Clarity:  clarity,
+			DeviceID:            devID,
+			LocalKey:            localKey,
+			Password:            password,
+			UID:                 uid,
+			IP:                  target,
+			Clarity:             clarity,
+			DistinctCandidateIV: distinctIV,
 			OnVideo: func(v *lan.VideoFrame) {
 				emit(h, f, frames, v.NAL)
 			},
