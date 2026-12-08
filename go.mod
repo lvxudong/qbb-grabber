@@ -1,4 +1,4 @@
-module github.com/xudonlyu/qbb-grabber
+module github.com/lvxudong/qbb-grabber
 
 go 1.26.2
 
