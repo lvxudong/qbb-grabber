@@ -8,8 +8,10 @@ package main
 // 实测从 Go 子进程调用 arp 会返回空输出。
 
 import (
+	"fmt"
 	"net"
-	"strings"
+	"os/exec"
+	"sync"
 	"syscall"
 
 	"golang.org/x/net/route"
@@ -59,12 +61,50 @@ func bytesEqual(a []byte, b net.HardwareAddr) bool {
 }
 
 func discoverCamera(mac string) string {
-	for i := 0; i < 3; i++ {
-		if ip := findIPByMAC(mac); ip != "" {
-			return ip
-		}
+	if ip := findIPByMAC(mac); ip != "" {
+		return ip
 	}
-	return ""
+	// 表里没有，扫一遍子网再查
+	sweep()
+	return findIPByMAC(mac)
 }
 
-var _ = strings.TrimSpace
+// sweep 在 ARP 表查不到时扫一遍本机所在子网，把表填上再查。
+// ARP 表只记录最近通信过的主机，摄像头刚换过 IP、本机还没和它通信时查不到。
+func sweep() {
+	addrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return
+	}
+	var prefix string
+	for _, a := range addrs {
+		ipnet, ok := a.(*net.IPNet)
+		if !ok || ipnet.IP.To4() == nil {
+			continue
+		}
+		ip := ipnet.IP.To4()
+		// 跳过回环和链路本地
+		if ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+			continue
+		}
+		prefix = fmt.Sprintf("%d.%d.%d.", ip[0], ip[1], ip[2])
+		break
+	}
+	if prefix == "" {
+		return
+	}
+
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, 64)
+	for i := 1; i < 255; i++ {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(host string) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			// -W 单位是毫秒，-t 是总超时
+			exec.Command("/sbin/ping", "-c", "1", "-W", "200", "-t", "1", host).Run()
+		}(fmt.Sprintf("%s%d", prefix, i))
+	}
+	wg.Wait()
+}

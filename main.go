@@ -26,11 +26,21 @@ func main() {
 	listen := flag.String("listen", "127.0.0.1", "TCP 监听地址")
 	port := flag.Int("port", 5080, "TCP 端口")
 	outFile := flag.String("out", "", "同时写文件")
-	clarity := flag.Uint("clarity", 8, "清晰度 2=720p 4=1080p 8=4K")
+	clarity := flag.Uint("clarity", 8, "清晰度 2=720p 4=1080p 8=3840x2160")
 	flag.Parse()
 
+	// 凭据也支持环境变量，避免出现在 ps 输出和 shell 历史里
+	envStr(devID, "QBB_DEV_ID")
+	envStr(localKey, "QBB_LOCAL_KEY")
+	envStr(password, "QBB_PASSWORD")
+
 	if *devID == "" || *localKey == "" || *password == "" {
-		log.Fatalf("必须提供 --dev-id / --local-key / --password")
+		log.Fatalf("必须提供 --dev-id / --local-key / --password（或用 QBB_DEV_ID / QBB_LOCAL_KEY / QBB_PASSWORD）")
+	}
+	switch *clarity {
+	case 2, 4, 8:
+	default:
+		log.Fatalf("--clarity 只支持 2（720p）、4（1080p）、8（4K），收到 %d", *clarity)
 	}
 	if *ip == "" && *mac == "" {
 		log.Fatalf("必须提供 --mac 或 --ip")
@@ -172,6 +182,15 @@ func runLoop(ctx context.Context, ip, mac, devID, localKey, password, uid string
 			return
 		}
 		backoff = nextBackoff(backoff)
+	}
+}
+
+// envStr 在 flag 没给值时用环境变量补上。
+func envStr(v *string, key string) {
+	if *v == "" {
+		if e := os.Getenv(key); e != "" {
+			*v = e
+		}
 	}
 }
 

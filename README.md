@@ -44,13 +44,22 @@ go build -o qbb-grabber .
   --clarity   8
 ```
 
-`--clarity` 取值：8 是 3840x2160，4 是 1920x1080，2 是 1280x720。
+`--clarity` 只接受 8（3840x2160）、4（1920x1080）、2（1280x720），其他值会直接报错退出。
 
 输出是 TCP 5080 上的裸 HEVC Annex-B 流。
 
 ### 参数
 
 三个必需参数见 [CREDENTIALS.md](CREDENTIALS.md)。
+
+也支持从环境变量读取，避免凭据出现在 `ps` 输出和 shell 历史里：
+
+```bash
+export QBB_DEV_ID=<device-id>
+export QBB_LOCAL_KEY=<local-key>
+export QBB_PASSWORD=<p2p-password>
+./qbb-grabber --mac AA:BB:CC:DD:EE:FF
+```
 
 ### IP 自动发现
 
