@@ -232,6 +232,7 @@ func emit(h *hub, f *os.File, frames *int64, rtp []byte) {
 		atomic.AddInt64(frames, 1)
 
 		t := (nal[0] >> 1) & 0x3F
+		dumpf("NAL type=%d len=%d", t, len(pkt))
 		if t == 32 {
 			h.resetHist(pkt)
 		} else {
