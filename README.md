@@ -40,9 +40,12 @@ go build -o qbb-grabber .
   --dev-id    <device-id> \
   --local-key <local-key> \
   --password  <p2p-password> \
+  --uid       <account-uid> \
   --port      5080 \
   --clarity   8
 ```
+
+`--uid` 是账号 UID。2026-12 的固件更新后设备会校验这个字段，不填会卡在「等 answer」超时。
 
 `--clarity` 只接受 8（3840x2160）、4（1920x1080）、2（1280x720），其他值会直接报错退出。
 
